@@ -166,7 +166,9 @@ Aplikasi mobile **PandaCrumbs** (`pandacrumbs_mobile`) terhubung secara asinkron
 | **Autentikasi** | `/auth/register/` | `POST` | Publik | Registrasi akun pengguna baru |
 | **Autentikasi** | `/auth/logout/` | `POST` | Login | Menghapus sesi login pengguna |
 | **Smart Pantry (Gathfaan)** | `/pantry/api/` | `GET` | Login | Mengambil daftar stok pantry pribadi (CP1 read-only) |
-| **Leftover Recipe (Adzka)** | `/recipes/api/` | `GET` | Publik; tab mine/saved memerlukan login | Mengambil daftar resep komunitas (CP1 read-only) |
+| **Leftover Recipe (Adzka)** | `/recipes/api/` | `GET`, `POST` | Publik (`GET`); login untuk membuat dan tab mine/saved | Daftar/filter resep dan membuat resep |
+| **Leftover Recipe (Adzka)** | `/recipes/api/<id>/` | `GET`, `PUT`, `PATCH`, `DELETE` | Publik (`GET`); pemilik untuk perubahan | Detail, ubah, hapus resep sendiri |
+| **Leftover Recipe (Adzka)** | `/recipes/api/<id>/bookmark/` | `POST` | Login | Simpan/hapus bookmark pribadi dengan `saved: true/false` |
 | **Food Waste Audit (Fayiz)** | `/waste-audit/api/` | `GET`, `POST` | Login | Mengambil riwayat & menambah catatan makanan terbuang |
 | **Food Waste Audit (Fayiz)** | `/waste-audit/api/<id>/` | `GET`, `PUT`, `PATCH`, `DELETE` | Login | Melihat detail, mengubah, atau menghapus catatan pribadi |
 | **Food Waste Audit (Fayiz)** | `/waste-audit/api/summary/` | `GET` | Login | Mengambil ringkasan total catatan & estimasi kerugian |
@@ -181,6 +183,6 @@ Aplikasi mobile **PandaCrumbs** (`pandacrumbs_mobile`) terhubung secara asinkron
 ### API CP1 modul 1–2
 
 Detail tersedia pada `/pantry/api/<id>/` dan `/recipes/api/<id>/`. Alias
-`/api/pantry/` dan `/api/recipes/` juga tersedia. Endpoint modul 1–2 masih
-read-only; operasi tulis belum diimplementasikan. Kontrak data, filter, dan
-autentikasi: [panduan API CP1](docs/CP1-MOBILE-API.md).
+`/api/pantry/` dan `/api/recipes/` juga tersedia. Pantry masih read-only. Recipe mendukung CRUD pemilik dan bookmark pribadi.
+Kontrak data, filter, dan autentikasi: [panduan API CP1](docs/CP1-MOBILE-API.md);
+kontrak penulisan: [Leftover Recipe mobile API](docs/LEFTOVER-RECIPE-API.md).

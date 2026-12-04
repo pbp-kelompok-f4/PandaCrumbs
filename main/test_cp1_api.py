@@ -94,7 +94,7 @@ class CP1APITests(TestCase):
 
     def test_writes_are_rejected_and_existing_data_preserved(self):
         self.client.force_login(self.owner)
-        for url, obj in (('/api/pantry/', self.items[0]), ('/api/recipes/', self.recipe)):
+        for url, obj in (('/api/pantry/', self.items[0]),):
             for method, path in (('post', url), ('put', f'{url}{obj.pk}/'),
                                  ('patch', f'{url}{obj.pk}/'), ('delete', f'{url}{obj.pk}/')):
                 with self.subTest(method=method, path=path):
@@ -133,4 +133,5 @@ class CP1APITests(TestCase):
                 response = self.client.get(short + suffix)
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json(), self.client.get(alias + suffix).json())
-            self.assertEqual(self.client.post(short, '{}', content_type='application/json').status_code, 405)
+            expected = 405 if short == '/pantry/api/' else 400
+            self.assertEqual(self.client.post(short, '{}', content_type='application/json').status_code, expected)

@@ -1,8 +1,8 @@
 # CP1 mobile API — modules 1–2
 
 Django REST Framework endpoints using the existing Django models and database.
-These are read-only CP1 endpoints. Mobile CRUD, consume actions and bookmark
-writes remain future work.
+Pantry remains read-only. Recipe now supports owner CRUD and private bookmark
+writes; see [the recipe write contract](LEFTOVER-RECIPE-API.md).
 
 ## Routes
 
@@ -14,8 +14,8 @@ writes remain future work.
 Keep trailing slashes. GET, HEAD and OPTIONS are supported. Lists return JSON
 arrays without pagination, including `[]` when empty. Details return objects.
 Missing IDs and another user's pantry item return 404. Anonymous private requests
-return JSON 403 instead of a login redirect. Authenticated writes return 405.
-The API does not change stock, recipes or bookmarks.
+return JSON 403 instead of a login redirect. Authenticated pantry writes return 405. Recipe writes follow the linked contract.
+The API does not change pantry stock.
 
 ## Authentication
 
@@ -35,7 +35,7 @@ on the new Pantry and Recipe views, without changing other modules' renderers.
 Use `/pantry/api/` and `/pantry/api/<id>/`, or `/recipes/api/` and
 `/recipes/api/<id>/`, as listed in the main README. The `/api/pantry/` and
 `/api/recipes/` routes above remain equivalent aliases, including filters and
-permissions. Writes to either form return 405 for signed-in users.
+permissions. Pantry writes to either form return 405 for signed-in users.
 
 ## Pantry fields
 
@@ -50,7 +50,7 @@ cannot request another user's inventory. Pantry filtering is not included yet.
 ## Recipe fields and filters
 
 `id`, `author` (user ID), `author_name` (username), `title`, `ingredients`, `steps`,
-`portions`, `minutes`, `image_url`, `created_at`, `is_saved`.
+`portions`, `minutes`, `image_url`, `created_at`, `is_saved`, `is_owner`.
 
 Ingredients and steps remain newline-separated strings; split them into lines
 for Flutter display. `created_at` is an ISO 8601 timestamp. Image URLs use the
@@ -84,7 +84,7 @@ migrations are still required for a fresh installation. These changes are local;
 deploy the Django backend to PWS and verify live access before submitting its URLs.
 Flutter implementation is separate.
 
-Nine API tests and ten JavaScript tests passed. The full Django test run used
+Historical CP1 verification: nine API tests and ten JavaScript tests passed. The full Django test run used
 an isolated SQLite database: 165 tests, with the same 10 failures and 2 errors
 observed before the API work (156 tests). This is not a clean full-suite result.
 
