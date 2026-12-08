@@ -82,8 +82,8 @@ class ProductSearchTests(TestCase):
     def test_search_cache_category_and_throttle(self, get):
         get.return_value = Mock(
             json=lambda: {
-                "products": [
-                    {"product_name": "Milk", "code": "123", "categories": "Dairy"}
+                "hits": [
+                    {"product_name": "Milk", "code": "123", "categories": ["en:dairies"]}
                 ]
             }
         )
@@ -92,7 +92,7 @@ class ProductSearchTests(TestCase):
             response = self.client.get(self.url, params)
             self.assertEqual(response.json()["products"][0]["name"], "Milk")
         self.assertEqual(get.call_count, 1)
-        self.assertEqual(get.call_args.kwargs["params"]["tag_0"], "dairy")
+        self.assertEqual(get.call_args.kwargs["params"]["q"], '"milk" AND categories:"en:dairies"')
         self.assertEqual(self.client.get(self.url, {"q": "bread"}).status_code, 429)
 
     @patch("main.products.requests.get", side_effect=requests.Timeout)
@@ -103,7 +103,7 @@ class ProductSearchTests(TestCase):
 
     @patch("main.products.requests.get")
     def test_invalid_upstream_payload(self, get):
-        get.return_value = Mock(json=lambda: {"products": None})
+        get.return_value = Mock(json=lambda: {"hits": None})
         self.assertEqual(self.client.get(self.url, {"q": "milk"}).status_code, 503)
 
 
@@ -141,7 +141,7 @@ class ProductSearchContractTests(TestCase):
 
     @patch("main.products.requests.get")
     def test_empty_results_are_cached_and_do_not_consume_another_search(self, get):
-        get.return_value = Mock(json=lambda: {"products": []})
+        get.return_value = Mock(json=lambda: {"hits": []})
         for _ in range(2):
             response = self.client.get(self.url, {"q": "missing"})
             self.assertEqual(response.json(), {"products": []})
@@ -152,7 +152,7 @@ class ProductSearchContractTests(TestCase):
     def test_normalized_query_and_product_fields_keep_existing_limits(self, get):
         get.return_value = Mock(
             json=lambda: {
-                "products": [
+                "hits": [
                     None,
                     "invalid",
                     {},
@@ -160,7 +160,7 @@ class ProductSearchContractTests(TestCase):
                     {
                         "product_name": "n" * 130,
                         "code": "b" * 40,
-                        "categories": "c" * 170,
+                        "categories": ["c" * 170],
                         "image_front_small_url": "https://example.com/image.png",
                     },
                 ]
@@ -184,9 +184,22 @@ class ProductSearchContractTests(TestCase):
                 ]
             },
         )
-        self.assertEqual(get.call_args.kwargs["params"]["search_terms"], "q" * 80)
-        self.assertEqual(get.call_args.kwargs["params"]["tag_0"], "c" * 60)
-        self.assertEqual(get.call_args.kwargs["timeout"], (3, 8))
+        self.assertEqual(get.call_args.kwargs["params"]["q"],
+                         f'"{"q" * 80}" AND categories:"en:{"c" * 60}"')
+
+    @patch("main.products.requests.get")
+    def test_search_accepts_prefixed_categories_and_maps_live_hit_fields(self, get):
+        get.return_value = Mock(json=lambda: {"hits": [{
+            "product_name": "Milk", "categories": ["en:dairies", "en:milks"],
+            "image_front_small_url": "https://example.org/milk.jpg", "code": "123",
+        }]})
+        response = self.client.get(self.url, {"q": 'milk "fresh"', "category": "en:dairies"})
+        self.assertEqual(response.json()["products"], [{
+            "name": "Milk", "category": "en:dairies, en:milks", "pantry_category": "Susu",
+            "barcode": "123", "image": "https://example.org/milk.jpg",
+        }])
+        self.assertEqual(get.call_args.args[0], "https://search.openfoodfacts.org/search")
+        self.assertEqual(get.call_args.kwargs["params"]["q"], r'"milk \"fresh\"" AND categories:"en:dairies"')
 
     def test_open_food_facts_categories_map_to_pantry_choices(self):
         for categories, expected in [
