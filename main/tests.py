@@ -186,6 +186,7 @@ class ProductSearchContractTests(TestCase):
         )
         self.assertEqual(get.call_args.kwargs["params"]["q"],
                          f'"{"q" * 80}" AND categories:"en:{"c" * 60}"')
+        self.assertEqual(get.call_args.kwargs["timeout"], (5, 20))
 
     @patch("main.products.requests.get")
     def test_search_accepts_prefixed_categories_and_maps_live_hit_fields(self, get):
