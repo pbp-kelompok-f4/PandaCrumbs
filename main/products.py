@@ -1,12 +1,13 @@
 """Open Food Facts lookup, cache, and request throttling."""
 
 import hashlib
+import json
 
 import requests
 from django.conf import settings
 from django.core.cache import cache
 
-SEARCH_URL = "https://world.openfoodfacts.org/cgi/search.pl"
+SEARCH_URL = "https://search.openfoodfacts.org/search"
 CACHE_SECONDS = 3600
 SEARCH_INTERVAL_SECONDS = 7
 SEARCH_TIMEOUT = (5, 20)
@@ -69,7 +70,7 @@ def search_products(query, category=""):
     if len(query) < 2:
         raise ProductSearchError("Masukkan minimal dua karakter.", 400)
 
-    key = "off:v2:" + hashlib.sha256((query + "|" + category).encode()).hexdigest()
+    key = "off:v3:" + hashlib.sha256((query + "|" + category).encode()).hexdigest()
     products = cache.get(key)
     if products is not None:
         return products
@@ -79,16 +80,20 @@ def search_products(query, category=""):
             429,
         )
 
+    # Quote user text because the search service interprets Lucene operators.
+    expression = json.dumps(query, ensure_ascii=False)
+    if category:
+        tag = category.lower().replace(" ", "-")
+        if tag in ("dairy", "en:dairy"):
+            tag = "en:dairies"
+        elif ":" not in tag:
+            tag = "en:" + tag
+        expression += " AND categories:" + json.dumps(tag, ensure_ascii=False)
     params = {
-        "search_terms": query,
-        "search_simple": 1,
-        "action": "process",
-        "json": 1,
+        "q": expression,
         "page_size": 8,
         "fields": "code,product_name,categories,image_front_small_url",
     }
-    if category:
-        params.update(tagtype_0="categories", tag_contains_0="contains", tag_0=category)
     try:
         response = requests.get(
             SEARCH_URL,
@@ -111,14 +116,15 @@ def search_products(query, category=""):
         response.raise_for_status()
         payload = response.json()
         if not isinstance(payload, dict) or not isinstance(
-            payload.get("products"), list
+            payload.get("hits"), list
         ):
             raise ValueError("Unexpected product payload")
         products = []
-        for product in payload["products"]:
+        for product in payload["hits"]:
             if not isinstance(product, dict) or not product.get("product_name"):
                 continue
-            categories = str(product.get("categories", ""))[:160]
+            tags = product.get("categories") or []
+            categories = ", ".join(str(tag) for tag in tags)[:160] if isinstance(tags, list) else str(tags)[:160]
             products.append(
                 {
                     "name": str(product.get("product_name", ""))[:120],
